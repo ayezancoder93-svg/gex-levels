@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEX Levels</title>
+<style>
+:root{--bg:#0f131c;--card:#171c28;--line:#2a3142;--ink:#e6e9f0;--dim:#98a1b5;--pos:#2bb5a4;--neg:#f0645f;--flip:#ffb938;--close:#ffffff;--move:#a58bea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1500px;margin:0 auto;padding:18px 20px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:14px}
+h1{font-size:20px;margin:0 auto 0 0}
+h2{font-size:14px;margin:0 0 10px;font-weight:600}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 14px}
+button{cursor:pointer}
+button:hover{border-color:var(--dim)}
+button.on{background:#2d6cdf;border-color:#2d6cdf;color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid #6ea0ff;outline-offset:1px}
+.note{border-radius:8px;padding:9px 13px;margin-bottom:12px;background:#4a3412;border:1px solid #8a6420}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+.card small{color:var(--dim);display:block}
+.card b{font-size:21px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px}
+@media(max-width:1050px){.grid{grid-template-columns:minmax(0,1fr)}}
+.side{display:grid;gap:12px;align-content:start}
+svg{display:block;width:100%;height:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 7px;text-align:right;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;font-size:12px}
+th:first-child,td:first-child{text-align:left}
+tr.off td{opacity:.4}
+.tog{display:flex;flex-wrap:wrap;gap:7px}
+.tog label{display:flex;gap:6px;align-items:center;padding:4px 9px;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.tog input{accent-color:#2d6cdf;margin:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input{width:120px}
+.dim{color:var(--dim);font-size:13px}
+#tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line);border-radius:7px;padding:7px 10px;display:none;font-size:13px;z-index:5}
+ul{margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>GEX Levels</h1>
+  <div class="row" id="pick" role="group" aria-label="Index"></div>
+  <div class="row" id="unit" role="group" aria-label="Prices shown in"></div>
+</header>
+<div id="notes"></div>
+<div class="cards" id="cards"></div>
+<div class="grid">
+  <section class="card">
+    <h2 id="ct"></h2>
+    <svg id="chart" viewBox="0 0 1000 1080" role="img" aria-label="Gamma exposure by strike"></svg>
+  </section>
+  <div class="side">
+    <section class="card"><h2>Show or hide each level</h2><div class="tog" id="tog"></div></section>
+    <section class="card"><h2 id="ft"></h2>
+      <div class="row"><label for="fut" class="dim" id="fl"></label><input id="fut" inputmode="decimal" placeholder="price"></div>
+      <p class="dim" id="fn" style="margin:8px 0 0"></p></section>
+    <section class="card"><h2>Top 10 levels by gamma</h2><div id="tab"></div></section>
+    <section class="card"><h2>For TradingView</h2><div class="row"><button id="c1">Copy SPX line</button><button id="c2">Copy NDX line</button></div>
+      <p class="dim" style="margin:8px 0 0">Paste each one into the indicator's settings.</p></section>
+    <section class="card"><h2>What this can and cannot say</h2><ul class="dim" id="lim"></ul></section>
+  </div>
+</div>
+</main>
+<div id="tip"></div>
+<script>
+const LINES = {"SPX": "SPX|2026-12-02|1796245200000|7401.26|7439.58|7600|7300|-23.221|62.4|7450|7380|2026-12-03|2026-12-01|VIX-fitted vol|7300:-5.512:2.960:-8.471;7250:-4.603:2.274:-6.877;7000:-3.325:28.889:-32.214;7350:-3.045:4.175:-7.220;7100:-2.678:1.227:-3.904;7200:-2.426:3.246:-5.672;6900:-2.263:1.086:-3.350;7150:-2.208:0.988:-3.196;7600:2.174:9.048:-6.874;6800:-1.935:0.709:-2.645|6300:-0.738;6400:-0.780;6500:-1.486;6600:-0.983;6700:-1.121;6725:-0.541;6750:-0.716;6800:-1.935;6850:-0.810;6900:-2.263;6950:-1.066;7000:-3.325;7050:-1.284;7075:-0.972;7100:-2.678;7150:-2.208;7175:-0.807;7200:-2.426;7225:-0.592;7250:-4.603;7275:-0.875;7290:-0.587;7300:-5.512;7325:-1.522;7350:-3.045;7370:-0.546;7380:-1.015;7400:-1.016;7410:0.618;7425:0.761;7430:0.689;7440:0.553;7445:0.520;7450:0.956;7455:0.567;7460:1.011;7465:0.550;7475:0.703;7480:0.569;7500:1.281;7510:0.556;7550:0.536;7600:2.174;7625:0.537;7650:0.824;7700:1.649;7750:0.618;7800:1.662;7850:0.656;7900:0.855;7950:0.596;8000:1.502;8050:0.849;8100:1.610;8150:0.734;8200:1.548;8250:0.716;8300:0.958;8400:1.267;8500:0.963|6809.2:-98.402;6838.8:-98.659;6868.4:-98.829;6898.0:-98.903;6927.6:-98.864;6957.2:-98.679;6986.8:-98.302;7016.4:-97.671;7046.0:-96.713;7075.6:-95.351;7105.2:-93.508;7134.8:-91.122;7164.4:-88.140;7194.0:-84.506;7223.6:-80.118;7253.2:-74.798;7282.8:-68.314;7312.4:-60.404;7342.0:-50.676;7371.7:-38.477;7401.3:-23.221;7430.9:-5.434;7460.5:12.724;7490.1:28.770;7519.7:42.318;7549.3:54.915;7578.9:64.582;7608.5:68.325;7638.1:71.608;7667.7:78.086;7697.3:82.553;7726.9:84.184;7756.5:87.798;7786.1:94.014;7815.7:101.312;7845.3:108.761;7874.9:115.429;7904.5:121.271;7934.2:126.709;7963.8:131.928;7993.4:136.583", "NDX": "NDX|2026-12-02|1796245200000|27367.56|27356.81|27875|27000|0.053|332.3|27525|27100|2026-12-03|2026-12-01|VIX-fitted vol|27000:-0.545:0.217:-0.761;25850:0.394:0.397:-0.003;26000:-0.300:0.043:-0.343;26200:-0.237:0.014:-0.252;25000:-0.210:0.016:-0.226;27875:0.193:0.196:-0.003;28475:0.186:0.187:-0.001;24000:-0.164:0.003:-0.166;26500:-0.162:0.037:-0.199;25200:-0.146:0.004:-0.150|23500:-0.067;23800:-0.024;24000:-0.164;24500:-0.030;24600:-0.014;24800:-0.015;25000:-0.210;25200:-0.146;25500:-0.084;25600:-0.018;25800:-0.029;25850:0.394;26000:-0.300;26100:-0.014;26200:-0.237;26400:-0.031;26500:-0.162;26600:-0.083;26700:-0.022;26800:-0.059;26975:0.021;27000:-0.545;27100:0.108;27175:-0.017;27200:-0.029;27300:0.021;27350:0.015;27375:-0.047;27400:0.132;27450:0.048;27500:0.055;27525:0.098;27550:0.024;27600:0.016;27700:0.112;27720:0.086;27750:0.042;27800:0.065;27850:0.028;27875:0.193;27900:0.021;28050:0.021;28200:0.047;28350:0.071;28400:0.026;28450:0.038;28475:0.186;28500:-0.047;28750:0.048;28800:0.103;28850:0.016;29000:0.071;29200:0.050;29500:0.040;29625:0.017;30000:0.031;30100:0.017;30300:-0.025;30500:0.144;31000:0.060|25178.2:-3.103;25287.6:-3.088;25397.1:-3.069;25506.6:-3.045;25616.0:-3.019;25725.5:-2.991;25835.0:-2.960;25944.4:-2.924;26053.9:-2.879;26163.4:-2.819;26272.9:-2.736;26382.3:-2.623;26491.8:-2.474;26601.3:-2.291;26710.7:-2.074;26820.2:-1.827;26929.7:-1.553;27039.1:-1.242;27148.6:-0.882;27258.1:-0.453;27367.6:0.053;27477.0:0.613;27586.5:1.169;27696.0:1.641;27805.4:1.982;27914.9:2.197;28024.4:2.342;28133.9:2.500;28243.3:2.705;28352.8:2.895;28462.3:2.994;28571.7:3.033;28681.2:3.087;28790.7:3.146;28900.1:3.160;29009.6:3.168;29119.1:3.240;29228.6:3.344;29338.0:3.379;29447.5:3.320;29557.0:3.245"};
+const pairs = s => s.split(";").map(x => x.split(":").map(Number));
+const D = {};
+for (const p in LINES) {
+  const f = LINES[p].split("|"), n = i => f[i] === "na" ? null : Number(f[i]);
+  D[p] = {p, date: f[1], ts: n(2), spot: n(3), flip: n(4), call: n(5), put: n(6), total: n(7), move: n(8), nc: n(9), np: n(10), nexp: f[11], oi: f[12], iv: f[13],
+    top: pairs(f[14]), strikes: pairs(f[15]), curve: pairs(f[16]), fut: p === "SPX" ? "ES" : "NQ"};
+}
+const $ = id => document.getElementById(id);
+let cur = "SPX", unit = "index";
+let store = {};
+try { store = JSON.parse(localStorage.getItem("gex") || "{}"); } catch (e) {}
+const save = () => { try { localStorage.setItem("gex", JSON.stringify(store)); } catch (e) {} };
+const KEYS = [["flip", "Gamma flip"], ["call", "Call wall"], ["put", "Put wall"], ["move", "Expected move"], ["next", "Next-expiry walls"], ["curve", "Gamma curve"]];
+const isOn = k => (store.on && k in store.on) ? store.on[k] : k !== "next" && k !== "move";
+const num = (x, d = 2) => x.toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
+const bn = g => (g >= 0 ? "+" : "−") + "$" + Math.abs(g).toFixed(Math.abs(g) < 1 ? 3 : 2) + "bn";
+const pct = x => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2) + "%";
+const futClose = d => { const v = store[d.p + d.date]; return v > 0 ? v : null; };
+const basis = d => unit === "fut" && futClose(d) ? futClose(d) - d.spot : 0;
+const px = (d, x) => num(basis(d) ? Math.round((x + basis(d)) * 4) / 4 : x);
+const el = (n, a, t) => { const e = document.createElementNS("http://www.w3.org/2000/svg", n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; return e; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function buttons(box, items, value, pickOne) {
+  box.replaceChildren(...items.map(([k, t]) => { const b = document.createElement("button"); b.textContent = t; b.className = k === value ? "on" : ""; b.setAttribute("aria-pressed", k === value); b.onclick = () => pickOne(k); return b; }));
+}
+
+function chart(d) {
+  const s = $("chart"), W = 1000, H = 1080, T = 14, B = 46, L = 78, R = 250;
+  s.replaceChildren();
+  const span = Math.min(.09, Math.max(.06, ...d.top.map(a => Math.abs(a[0] / d.spot - 1) + .006))), lo = d.spot * (1 - span), hi = d.spot * (1 + span);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const st = d.strikes.filter(x => x[0] >= lo && x[0] <= hi);
+  const big = Math.max(...st.map(x => Math.abs(x[1])));
+  const x0 = L, x1 = W - R, mid = (x0 + x1) / 2, half = (x1 - x0) / 2 - 12;
+  const x = g => mid + g / big * half;
+  const step = [10, 25, 50, 100, 250, 500, 1000].find(v => (hi - lo) / v <= 12) || 1000;
+  const bs = basis(d);
+  for (let q = Math.ceil((lo + bs) / step) * step; q <= hi + bs; q += step) {
+    const v = q - bs;
+    s.append(el("line", {x1: x0, x2: x1, y1: y(v), y2: y(v), stroke: css("--line"), "stroke-width": .6}));
+    s.append(el("text", {x: x0 - 8, y: y(v) + 4, "text-anchor": "end", fill: css("--dim"), "font-size": 13}, num(q, 0)));
+  }
+  for (const g of [-1, -.5, 0, .5, 1]) s.append(el("text", {x: x(g * big), y: H - B + 20, "text-anchor": "middle", fill: css("--dim"), "font-size": 12}, (g * big).toFixed(big < 2 ? 2 : 1)));
+  s.append(el("text", {x: mid, y: H - 6, "text-anchor": "middle", fill: css("--dim"), "font-size": 13}, "GEX by strike, $bn per 1% move (left = negative, right = positive)"));
+  const gaps = st.slice(1).map((a, i) => a[0] - st[i][0]).sort((a, b) => a - b);
+  const h = Math.max(4, Math.min(16, (gaps[Math.floor(gaps.length / 4)] || 10) / (hi - lo) * (H - T - B) * .75));
+  for (const [k, g] of st) {
+    const a = Math.min(x(0), x(g)), b = el("rect", {x: a, y: y(k) - h / 2, width: Math.max(1.5, Math.abs(x(g) - mid)), height: h, rx: 1.5, fill: css(g >= 0 ? "--pos" : "--neg")});
+    b.onmousemove = e => { const t = $("tip"); t.style.display = "block"; t.style.left = Math.min(e.clientX + 14, innerWidth - 230) + "px"; t.style.top = e.clientY + 12 + "px"; t.textContent = `${d.p} ${k}  |  ${bn(g)}  |  ${pct((k / d.spot - 1) * 100)} from close`; };
+    b.onmouseleave = () => $("tip").style.display = "none";
+    s.append(b);
+  }
+  s.append(el("line", {x1: mid, x2: mid, y1: T, y2: H - B, stroke: css("--dim"), "stroke-width": 1}));
+  if (isOn("curve")) {
+    const c = d.curve.filter(a => a[0] >= lo && a[0] <= hi), m = Math.max(...c.map(a => Math.abs(a[1])));
+    s.append(el("polyline", {points: c.map(a => (mid + a[1] / m * half).toFixed(1) + "," + y(a[0]).toFixed(1)).join(" "), fill: "none", stroke: css("--flip"), "stroke-width": 2, "stroke-opacity": .75, "pointer-events": "none"}));
+  }
+  const L2 = [];
+  d.top.forEach(([k, g], i) => { if (isOn("t" + i) && k >= lo && k <= hi) L2.push({v: k, t: `#${i + 1}  ${px(d, k)}  ${bn(g)}`, c: css(g >= 0 ? "--pos" : "--neg"), w: 1}); });
+  const add = (v, t, c, dash, w = 2) => { if (v !== null && v >= lo && v <= hi) L2.push({v, t: `${t}  ${px(d, v)}`, c, dash, w}); };
+  add(d.spot, "Close", css("--close"), "5 4", 1.5);
+  if (isOn("flip")) add(d.flip, "Gamma flip", css("--flip"), "8 5");
+  if (isOn("call")) add(d.call, "Call wall", css("--pos"));
+  if (isOn("put")) add(d.put, "Put wall", css("--neg"));
+  if (isOn("move")) { add(d.spot + d.move, "Expected move +", css("--move"), "2 4", 1.5); add(d.spot - d.move, "Expected move −", css("--move"), "2 4", 1.5); }
+  if (isOn("next")) { add(d.nc, "Next-expiry call wall", css("--pos"), "2 4", 1.5); add(d.np, "Next-expiry put wall", css("--neg"), "2 4", 1.5); }
+  L2.sort((a, b) => b.v - a.v);
+  const gap = 20; let last = -99;
+  for (const l of L2) { l.y = Math.max(y(l.v), last + gap); last = l.y; }
+  let room = H - B; for (let i = L2.length - 1; i >= 0; i--) { L2[i].y = Math.min(L2[i].y, room); room = L2[i].y - gap; }
+  for (const l of L2) {
+    s.append(el("line", {x1: x0, x2: x1, y1: y(l.v), y2: y(l.v), stroke: l.c, "stroke-width": l.w, "stroke-opacity": l.w === 1 ? .45 : 1, "stroke-dasharray": l.dash || "none", "pointer-events": "none"}));
+    s.append(el("line", {x1, x2: x1 + 14, y1: y(l.v), y2: l.y, stroke: l.c, "stroke-opacity": .6}));
+    s.append(el("text", {x: x1 + 18, y: l.y + 5, fill: l.c, "font-size": 14, "font-weight": l.w === 1 ? 400 : 700}, l.t));
+  }
+  $("ct").textContent = `${d.p} gamma ladder, within ${(span * 100).toFixed(0)}% of the close` + (basis(d) ? ` (prices in ${d.fut})` : "");
+}
+
+function table(d) {
+  const t = document.createElement("table"), hd = t.insertRow();
+  for (const n of ["#", d.p, d.fut, "GEX per 1%", "From close"]) { const th = document.createElement("th"); th.textContent = n; th.scope = "col"; hd.append(th); }
+  const fc = futClose(d);
+  d.top.forEach(([k, g], i) => {
+    const r = t.insertRow(); r.className = isOn("t" + i) ? "" : "off";
+    const v = [i + 1, num(k, 0), fc ? num(Math.round((k + fc - d.spot) * 4) / 4) : "–", bn(g), pct((k / d.spot - 1) * 100)];
+    v.forEach((q, j) => { const c = r.insertCell(); c.textContent = q; if (j === 3) c.style.color = css(g >= 0 ? "--pos" : "--neg"); });
+  });
+  $("tab").replaceChildren(t);
+}
+
+function draw() {
+  const d = D[cur];
+  if (unit === "fut" && !futClose(d)) unit = "index";
+  buttons($("pick"), Object.keys(D).map(k => [k, `${k} / ${D[k].fut}`]), cur, k => { cur = k; draw(); });
+  buttons($("unit"), [["index", `${d.p} prices`], ["fut", `${d.fut} prices`]], unit, k => { if (k === "fut" && !futClose(d)) { $("fut").focus(); $("fn").textContent = `Type the ${d.fut} price first.`; return; } unit = k; draw(); });
+  const notes = [], days = (Date.now() - d.ts) / 36e5, fri = new Date(d.ts).getUTCDay() === 5;
+  if (days > (fri ? 90 : 42)) notes.push(`Old data: these levels are from the close of ${d.date}. Run run_daily.bat.`);
+  if (d.oi !== d.date) notes.push(`The open interest is from the close of ${d.oi}. Run again after 7:00 am New York time for ${d.date}.`);
+  $("notes").replaceChildren(...notes.map(n => { const e = document.createElement("div"); e.className = "note"; e.textContent = n; return e; }));
+  const card = (t, v, sub, c) => { const e = document.createElement("div"); e.className = "card"; const a = document.createElement("small"), b = document.createElement("b"), z = document.createElement("small"); a.textContent = t; b.textContent = v; if (c) b.style.color = css(c); z.textContent = sub; e.append(a, b, z); return e; };
+  const away = v => pct((v / d.spot - 1) * 100) + " from close";
+  $("cards").replaceChildren(
+    card(`${d.p} close`, px(d, d.spot), d.date),
+    d.flip === null ? card("Gamma flip", "None", "no crossing found") : card("Gamma flip", px(d, d.flip), away(d.flip), "--flip"),
+    d.call === null ? card("Call wall", "None", "") : card("Call wall", px(d, d.call), away(d.call), "--pos"),
+    d.put === null ? card("Put wall", "None", "") : card("Put wall", px(d, d.put), away(d.put), "--neg"),
+    card("Total GEX per 1% move", bn(d.total), d.iv, d.total >= 0 ? "--pos" : "--neg"),
+    d.flip === null ? card("Gamma side", "-", "") : card("Close is", d.spot >= d.flip ? "Above the flip" : "Below the flip", d.spot >= d.flip ? "theory: calmer moves" : "theory: bigger moves"),
+    card("Expected move, 1 day", "±" + num(d.move, 1), "points, from VIX1D"));
+  $("tog").replaceChildren(...KEYS.concat(d.top.map((x, i) => ["t" + i, "#" + (i + 1)])).map(([k, t]) => {
+    const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = isOn(k);
+    c.onchange = () => { store.on = store.on || {}; store.on[k] = c.checked; save(); chart(d); table(d); }; l.append(c, t); return l; }));
+  $("ft").textContent = `Convert ${d.p} to ${d.fut}`;
+  $("fl").textContent = `${d.fut} price at 4:00 pm New York, ${d.date}:`;
+  $("fut").value = futClose(d) || "";
+  $("fut").oninput = e => { const v = parseFloat(e.target.value.replace(/,/g, "")), k = d.p + d.date;
+    if (v > 0 && Math.abs(v / d.spot - 1) < .1) { store[k] = v; unit = "fut"; } else { delete store[k]; unit = "index"; } save(); const raw = e.target.value; draw(); $("fut").value = raw; };
+  $("fn").textContent = futClose(d) ? `${d.fut} is ${futClose(d) >= d.spot ? "+" : "−"}${num(Math.abs(futClose(d) - d.spot))} points from ${d.p}. Every ${d.p} level is moved by that.` : "TradingView does this by itself. Here, type it once a day.";
+  $("lim").replaceChildren(...["Open interest and closes are published figures.", "Volatility is " + (d.iv.startsWith("CBOE") ? "from the Cboe file you saved." : "estimated from the VIX indexes."), "It assumes dealers are long calls and short puts.", ...(d.p === "NDX" ? ["NDX has few contracts, so trust its levels less."] : []), "Levels show where hedging may be heavy. They do not predict price."].map(t => { const l = document.createElement("li"); l.textContent = t; return l; }));
+  chart(d); table(d);
+}
+async function copy(b, p) {
+  const old = b.dataset.t || (b.dataset.t = b.textContent);
+  try { await navigator.clipboard.writeText(LINES[p]); } catch (e) { const t = document.createElement("textarea"); t.value = LINES[p]; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  b.textContent = "Copied"; setTimeout(() => b.textContent = old, 1500);
+}
+$("c1").onclick = e => copy(e.target, "SPX");
+$("c2").onclick = e => copy(e.target, "NDX");
+draw();
+</script>
+</body>
+</html>
